@@ -10,7 +10,9 @@ import type {
   PendingOrganizationMembership,
   UpdatedOrganizationMemberRole,
   OrganizationAssignableRole,
+  DisabledOrganizationMember,
 } from "./organization.membership.types";
+
 
 export class OrganizationMembershipAuthorizationError extends Error {
   constructor() {
@@ -30,6 +32,13 @@ export class OrganizationMembershipRoleChangeError extends Error {
   constructor() {
     super("Die Rolle dieser Membership kann nicht geändert werden.");
     this.name = "OrganizationMembershipRoleChangeError";
+  }
+}
+
+export class OrganizationMembershipDeactivationError extends Error {
+  constructor() {
+    super("Die Membership kann nicht deaktiviert werden.");
+    this.name = "OrganizationMembershipDeactivationError";
   }
 }
 
@@ -315,5 +324,65 @@ export async function updateOrganizationMemberRole(
     userId: membership.user_id,
     role,
     status: "ACTIVE",
+  };
+}
+
+export async function disableOrganizationMember(
+  db: D1Database,
+  context: OrganizationAdminContext,
+  targetUserId: string,
+): Promise<DisabledOrganizationMember> {
+  const membership = await db
+    .prepare(
+      `SELECT id, organization_id, user_id, role, status
+       FROM organization_members
+       WHERE user_id = ?
+         AND organization_id = ?`,
+    )
+    .bind(targetUserId, context.organizationId)
+    .first<{
+      id: string;
+      organization_id: string;
+      user_id: string;
+      role: OrganizationMembershipRole;
+      status: OrganizationMembershipStatus;
+    }>();
+
+  if (!membership) {
+    throw new OrganizationMembershipNotFoundError();
+  }
+
+  if (
+    membership.status !== "ACTIVE" ||
+    membership.role === "OWNER"
+  ) {
+    throw new OrganizationMembershipDeactivationError();
+  }
+
+  const now = new Date().toISOString();
+
+  const result = await db
+    .prepare(
+      `UPDATE organization_members
+       SET status = 'DISABLED',
+           updated_at = ?
+       WHERE id = ?
+         AND organization_id = ?
+         AND status = 'ACTIVE'
+         AND role != 'OWNER'`,
+    )
+    .bind(now, membership.id, context.organizationId)
+    .run();
+
+  if (result.meta.changes !== 1) {
+    throw new OrganizationMembershipDeactivationError();
+  }
+
+  return {
+    membershipId: membership.id,
+    organizationId: membership.organization_id,
+    userId: membership.user_id,
+    role: membership.role,
+    status: "DISABLED",
   };
 }
