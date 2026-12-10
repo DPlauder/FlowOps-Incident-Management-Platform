@@ -8,6 +8,8 @@ import type {
   OrganizationMembershipRole,
   OrganizationMembershipStatus,
   PendingOrganizationMembership,
+  UpdatedOrganizationMemberRole,
+  OrganizationAssignableRole,
 } from "./organization.membership.types";
 
 export class OrganizationMembershipAuthorizationError extends Error {
@@ -21,6 +23,13 @@ export class OrganizationMembershipRoleError extends Error {
   constructor() {
     super("Die Rolle ist für diese Aktion nicht berechtigt.");
     this.name = "OrganizationMembershipRoleError";
+  }
+}
+
+export class OrganizationMembershipRoleChangeError extends Error {
+  constructor() {
+    super("Die Rolle dieser Membership kann nicht geändert werden.");
+    this.name = "OrganizationMembershipRoleChangeError";
   }
 }
 
@@ -244,6 +253,67 @@ export async function approveOrganizationMembership(
     organizationId: membership.organization_id,
     userId: membership.user_id,
     role: "MEMBER",
+    status: "ACTIVE",
+  };
+}
+
+export async function updateOrganizationMemberRole(
+  db: D1Database,
+  context: OrganizationAdminContext,
+  targetUserId: string,
+  role: OrganizationAssignableRole,
+): Promise<UpdatedOrganizationMemberRole> {
+  const membership = await db
+    .prepare(
+      `SELECT id, organization_id, user_id, role, status
+       FROM organization_members
+       WHERE user_id = ?
+         AND organization_id = ?`,
+    )
+    .bind(targetUserId, context.organizationId)
+    .first<{
+      id: string;
+      organization_id: string;
+      user_id: string;
+      role: OrganizationMembershipRole;
+      status: OrganizationMembershipStatus;
+    }>();
+
+  if (!membership) {
+    throw new OrganizationMembershipNotFoundError();
+  }
+
+  if (
+    membership.status !== "ACTIVE" ||
+    membership.role === "OWNER"
+  ) {
+    throw new OrganizationMembershipRoleChangeError();
+  }
+
+  const now = new Date().toISOString();
+
+  const result = await db
+    .prepare(
+      `UPDATE organization_members
+       SET role = ?,
+           updated_at = ?
+       WHERE id = ?
+         AND organization_id = ?
+         AND status = 'ACTIVE'
+         AND role != 'OWNER'`,
+    )
+    .bind(role, now, membership.id, context.organizationId)
+    .run();
+
+  if (result.meta.changes !== 1) {
+    throw new OrganizationMembershipRoleChangeError();
+  }
+
+  return {
+    membershipId: membership.id,
+    organizationId: membership.organization_id,
+    userId: membership.user_id,
+    role,
     status: "ACTIVE",
   };
 }

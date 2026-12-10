@@ -707,11 +707,17 @@ Successful Response:
 
 ### Update Organization User Role
 
-PATCH /api/organization/users/:userId/role
+PATCH /api/organization/users/:userId/role?organizationId=<organizationId>
 
-Updates the role of a user in the authenticated organization.
+Updates the role of a user in the requested organization.
 
-The role is stored on the user's organization membership.
+The role is stored on the user's organization membership. The authenticated
+user must have an `ACTIVE` membership with the role `OWNER` or `ADMIN` in the
+requested organization.
+
+The `organizationId` identifies the target organization but does not grant
+access by itself. The server must validate the authenticated user's active
+membership and role before changing the target membership.
 
 Request:
 
@@ -720,6 +726,19 @@ Request:
   "role": "ADMIN"
 }
 ```
+
+The role management API supports only the following target role changes:
+
+- `MEMBER → ADMIN`
+- `ADMIN → MEMBER`
+- `ADMIN → ADMIN`
+- `MEMBER → MEMBER`
+
+The `OWNER` role cannot be assigned, removed, or modified through the normal
+role management endpoint.
+
+Only `ACTIVE` target memberships may be changed. `PENDING` and `DISABLED`
+memberships are not valid targets for a role change.
 
 ### Deactivate Organization User
 
