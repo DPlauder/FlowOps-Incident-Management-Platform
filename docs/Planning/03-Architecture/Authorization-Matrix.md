@@ -152,7 +152,7 @@ A MEMBER cannot modify organization settings.
 
 | Action                               | OWNER | ADMIN | MEMBER |
 | ------------------------------------ | :---: | :---: | :----: |
-| View members                         |  Yes  |  Yes  |  Yes   |
+| View members                         |  Yes  |  Yes  |   No   |
 | Invite member                        |  Yes  |  Yes  |   No   |
 | Join organization using valid invite |  Yes  |  Yes  |  Yes   |
 | Disable member                       |  Yes  |  Yes  |   No   |

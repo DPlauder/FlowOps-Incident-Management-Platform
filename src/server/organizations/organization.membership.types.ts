@@ -46,3 +46,14 @@ export type ApprovedOrganizationMembership = {
 export type ApproveOrganizationMembershipInput = {
   membershipId: string;
 };
+
+export type OrganizationMember = {
+  membershipId: string;
+  organizationId: string;
+  userId: string;
+  email: string;
+  displayName: string;
+  role: OrganizationMembershipRole;
+  status: OrganizationMembershipStatus;
+  createdAt: string;
+};

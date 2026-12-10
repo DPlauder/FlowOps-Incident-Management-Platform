@@ -669,9 +669,22 @@ User management is scoped to the authenticated organization.
 
 ### List Organization Users
 
-GET /api/organization/users
+GET /api/organization/users?organizationId=<organizationId>
 
-Returns users belonging to the current organization.
+Returns all memberships of the requested organization.
+
+The authenticated user must have an `ACTIVE` membership with the role
+`OWNER` or `ADMIN` in the requested organization.
+
+The `organizationId` is only used to identify the target organization.
+It does not grant access by itself. The server must validate the user's
+membership before returning any users.
+
+The response includes memberships with the following statuses:
+
+- `ACTIVE`
+- `PENDING`
+- `DISABLED`
 
 Successful Response:
 
@@ -679,10 +692,14 @@ Successful Response:
 {
   "items": [
     {
-      "id": "usr_123",
+      "membershipId": "membership-id",
+      "organizationId": "organization-id",
+      "userId": "user-id",
       "email": "user@example.com",
+      "displayName": "Max Mustermann",
       "role": "MEMBER",
-      "membershipStatus": "ACTIVE"
+      "status": "ACTIVE",
+      "createdAt": "2026-12-10T05:00:00.000Z"
     }
   ]
 }
