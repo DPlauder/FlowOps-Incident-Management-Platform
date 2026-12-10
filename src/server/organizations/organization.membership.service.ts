@@ -1,11 +1,12 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import type {
+  ApprovedOrganizationMembership,
+  MembershipAuthorizationRecord,
   OrganizationAdminContext,
+  OrganizationContext,
   OrganizationMembershipRole,
   OrganizationMembershipStatus,
   PendingOrganizationMembership,
-  MembershipAuthorizationRecord,
-  ApprovedOrganizationMembership
 } from "./organization.membership.types";
 
 export class OrganizationMembershipAuthorizationError extends Error {
@@ -15,11 +16,18 @@ export class OrganizationMembershipAuthorizationError extends Error {
   }
 }
 
-export async function requireOrganizationAdminMembership(
+export class OrganizationMembershipRoleError extends Error {
+  constructor() {
+    super("Die Rolle ist für diese Aktion nicht berechtigt.");
+    this.name = "OrganizationMembershipRoleError";
+  }
+}
+
+export async function requireOrganizationMembership(
   db: D1Database,
   userId: string,
   organizationId: string,
-): Promise<OrganizationAdminContext> {
+): Promise<OrganizationContext> {
   const membership = await db
     .prepare(
       `SELECT organization_id, role, status
@@ -30,11 +38,7 @@ export async function requireOrganizationAdminMembership(
     .bind(userId, organizationId)
     .first<MembershipAuthorizationRecord>();
 
-  if (
-    !membership ||
-    membership.status !== "ACTIVE" ||
-    (membership.role !== "OWNER" && membership.role !== "ADMIN")
-  ) {
+  if (!membership || membership.status !== "ACTIVE") {
     throw new OrganizationMembershipAuthorizationError();
   }
 
@@ -42,6 +46,42 @@ export async function requireOrganizationAdminMembership(
     userId,
     organizationId: membership.organization_id,
     role: membership.role,
+  };
+}
+
+export function requireOrganizationRole(
+  context: OrganizationContext,
+  allowedRoles: readonly OrganizationMembershipRole[],
+): OrganizationContext {
+  if (!allowedRoles.includes(context.role)) {
+    throw new OrganizationMembershipRoleError();
+  }
+
+  return context;
+}
+
+export async function requireOrganizationAdminMembership(
+  db: D1Database,
+  userId: string,
+  organizationId: string,
+): Promise<OrganizationAdminContext> {
+  const context = await requireOrganizationMembership(
+    db,
+    userId,
+    organizationId,
+  );
+
+  requireOrganizationRole(context, ["OWNER", "ADMIN"]);
+
+  const role = context.role;
+
+  if (role !== "OWNER" && role !== "ADMIN") {
+    throw new OrganizationMembershipRoleError();
+  }
+
+  return {
+    ...context,
+    role,
   };
 }
 
