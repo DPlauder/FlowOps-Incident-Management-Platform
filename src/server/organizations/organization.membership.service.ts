@@ -4,6 +4,7 @@ import type {
   MembershipAuthorizationRecord,
   OrganizationAdminContext,
   OrganizationContext,
+  OrganizationMember,
   OrganizationMembershipRole,
   OrganizationMembershipStatus,
   PendingOrganizationMembership,
@@ -128,6 +129,51 @@ export async function listPendingOrganizationMemberships(
     role: membership.role,
     status: membership.status,
     createdAt: membership.created_at,
+  }));
+}
+
+export async function listOrganizationMembers(
+  db: D1Database,
+  context: OrganizationAdminContext,
+): Promise<OrganizationMember[]> {
+  const result = await db
+    .prepare(
+      `SELECT
+         organization_members.id AS membership_id,
+         organization_members.organization_id,
+         organization_members.user_id,
+         users.email,
+         users.display_name,
+         organization_members.role,
+         organization_members.status,
+         organization_members.created_at
+       FROM organization_members
+       INNER JOIN users
+         ON users.id = organization_members.user_id
+       WHERE organization_members.organization_id = ?
+       ORDER BY users.display_name ASC, users.email ASC`,
+    )
+    .bind(context.organizationId)
+    .all<{
+      membership_id: string;
+      organization_id: string;
+      user_id: string;
+      email: string;
+      display_name: string;
+      role: OrganizationMembershipRole;
+      status: OrganizationMembershipStatus;
+      created_at: string;
+    }>();
+
+  return result.results.map((member) => ({
+    membershipId: member.membership_id,
+    organizationId: member.organization_id,
+    userId: member.user_id,
+    email: member.email,
+    displayName: member.display_name,
+    role: member.role,
+    status: member.status,
+    createdAt: member.created_at,
   }));
 }
 

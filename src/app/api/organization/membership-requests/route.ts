@@ -8,6 +8,7 @@ import {
   OrganizationMembershipNotFoundError,
   OrganizationMembershipStateError,
   requireOrganizationAdminMembership,
+  OrganizationMembershipRoleError,
 } from "../../../../server/organizations/organization.membership.service";
 import { validateApproveOrganizationMembershipInput } from "../../../../server/organizations/organization.membership.validation";
 import type { ApproveOrganizationMembershipInput } from "../../../../server/organizations/organization.membership.types";
@@ -127,6 +128,10 @@ export async function PATCH(request: Request): Promise<NextResponse> {
         "Die Membership kann in ihrem aktuellen Status nicht genehmigt werden.",
         409,
       );
+    }
+
+    if (error instanceof OrganizationMembershipRoleError) {
+      return jsonError("Keine Berechtigung für diese Organisation.", 403);
     }
 
     console.error("Membership-Genehmigung fehlgeschlagen:", error);
