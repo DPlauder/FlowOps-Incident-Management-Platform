@@ -8,9 +8,13 @@ export type OrganizationMembershipStatus =
   | "ACTIVE"
   | "DISABLED";
 
-export type OrganizationAdminContext = {
+export type OrganizationContext = {
   userId: string;
   organizationId: string;
+  role: OrganizationMembershipRole;
+};
+
+export type OrganizationAdminContext = OrganizationContext & {
   role: "OWNER" | "ADMIN";
 };
 
