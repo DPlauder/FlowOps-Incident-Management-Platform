@@ -742,11 +742,19 @@ memberships are not valid targets for a role change.
 
 ### Deactivate Organization User
 
-PATCH /api/organization/users/:userId/status
+PATCH /api/organization/users/:userId/status?organizationId=<organizationId>
 
-Updates the membership status of a user in the authenticated organization.
+Disables a user's membership in the requested organization.
 
-The status is stored on the organization membership, not as a replacement for the user's account status.
+The status is stored on the organization membership, not as a replacement for
+the user's account status.
+
+The authenticated user must have an `ACTIVE` membership with the role
+`OWNER` or `ADMIN` in the requested organization.
+
+The `organizationId` identifies the target organization but does not grant
+access by itself. The server must validate the authenticated user's active
+membership and role before changing the target membership.
 
 Request:
 
@@ -755,23 +763,37 @@ Request:
   "status": "DISABLED"
 }
 ```
+The endpoint accepts only DISABLED.
 
-Allowed values are:
+A target membership must currently be ACTIVE. A target membership with the
+role OWNER cannot be disabled through the normal membership management API.
 
-- `ACTIVE`
-- `DISABLED`
+The target membership must belong to the requested organization. A membership
+belonging to another organization must not be modified.
 
-When a membership is changed to `DISABLED`, access to the organization and its resources ends immediately.
-Subsequent protected requests must reject that membership, even if the session is still valid.
-The authorization flow must check membership status before evaluating the role or accessing a resource.
-
-Reactivation is performed with:
-
+Successful Response:
 ```json
 {
-  "status": "ACTIVE"
+  "membershipId": "membership-id",
+  "organizationId": "organization-id",
+  "userId": "user-id",
+  "role": "MEMBER",
+  "status": "DISABLED"
 }
 ```
+When a membership is changed to DISABLED, access to the organization and its
+resources ends immediately. Subsequent protected requests must reject that
+membership, even if the session is still valid.
+
+Historical membership and user data remain stored.
+
+Possible Errors:
+
+400 when organizationId, userId, or the status is missing or invalid
+401 when authentication is missing
+403 when the user is not an active OWNER or ADMIN
+404 when the target membership does not exist in the requested organization
+409 when the target membership is not active or belongs to the OWNER
 
 ## Service Endpoints
 

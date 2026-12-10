@@ -71,3 +71,15 @@ export type UpdatedOrganizationMemberRole = {
   role: OrganizationAssignableRole;
   status: "ACTIVE";
 };
+
+export type DisableOrganizationMemberInput = {
+  status: "DISABLED";
+};
+
+export type DisabledOrganizationMember = {
+  membershipId: string;
+  organizationId: string;
+  userId: string;
+  role: OrganizationMembershipRole;
+  status: "DISABLED";
+};
