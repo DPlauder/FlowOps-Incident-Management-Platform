@@ -57,3 +57,17 @@ export type OrganizationMember = {
   status: OrganizationMembershipStatus;
   createdAt: string;
 };
+
+export type OrganizationAssignableRole = "ADMIN" | "MEMBER";
+
+export type UpdateOrganizationUserRoleInput = {
+  role: OrganizationAssignableRole;
+};
+
+export type UpdatedOrganizationMemberRole = {
+  membershipId: string;
+  organizationId: string;
+  userId: string;
+  role: OrganizationAssignableRole;
+  status: "ACTIVE";
+};
